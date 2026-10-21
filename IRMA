@@ -4,7 +4,7 @@ AUTHOR="Samuel S. Shepard"
 EMAIL="sshepard@cdc.gov"
 AFFIL="CDC/DDID/NCIRD/ID"
 DATE="30 SEP 2026"
-VERSION="1.4.0"
+VERSION="1.4.1-dev"
 LICENSE="Licensed under Apache 2 with a Public Domain copyright. This program comes with ABSOLUTELY NO WARRANTY. See notices in <README.md>.
 Distributed, third-party components have non-commercial restrictions! See: <IRMA_RES/third_party/MANIFEST.md>"
 
@@ -279,7 +279,7 @@ if [ "$MAX_ROUNDS" -gt "99" ]; then
 fi
 
 IRMA_CORE=""
-IRMA_CORE_VERSION="irma-core-cli 0.11.0"
+IRMA_CORE_VERSION="irma-core-cli 0.12.1"
 # shellcheck disable=SC2034
 USE_IRMA_CORE=1
 
@@ -1244,66 +1244,24 @@ EOL
 function doPHASING() {
     local gene=$1
     local final=$2
-    local procs=1
-    local doGrid=0
-    local script=${final}-phasing
-    local n=$(wc -l < "${final}-variants.txt")
-    ((n--))
-    local ops=$((((n * n) - n) / 2))
-    if [ "$n" -lt "2" ]; then
-        return 0
-    elif [[ "$n" -gt "$LIMIT_PHASE" && "$GRID_ON" -eq "1" ]]; then
-        procs=$PHASE_PROC
-        doGrid=1
-    else
-        doGrid=0
-        if [ $ops -gt "$SINGLE_LOCAL_PROC" ]; then
-            procs=$SINGLE_LOCAL_PROC
-        else
-            procs=1
-        fi
+    local -a phase_options
+
+    phase_options=(--threads "$SINGLE_LOCAL_PROC")
+    if [ -n "${PHASE_DISTANCE:-}" ]; then
+        phase_options+=(--distance-threshold "$PHASE_DISTANCE")
     fi
 
-    #########################################
-    # DO PHASING			                #
-    #########################################
-    cat > "${script}.sh" << EOL
-#!/bin/bash
-LANG=$LANG
-shopt -u nocaseglob;shopt -u nocasematch
+    "$IRMA_CORE" phase "$final" \
+        --variant-frequencies "${final}-variant-frequencies.tsv" \
+        --counted-patterns "${final}-counted-patterns.tsv" \
+        --matrices mutuald,jaccard,expenrd,njointp \
+        "${phase_options[@]}" \
+        || {
+            time_stamp "irma-core phase failed for $gene"
+            return 1
+        }
 
-if [ "\$#" -eq "1" ];then
-	ID=\$1
-else
-	ID=\$SGE_TASK_ID
-fi
-PATS="$final-pats.sto"
-VARS="$final-vars.sto"
-
-"$spath"/phase.pl "$final" "\$VARS" "\$PATS" -S $procs -I \$ID
-EOL
-    #########################################
-
-    chmod 755 "${script}.sh"
-    if [ "$doGrid" -eq "1" ]; then
-        # shellcheck disable=SC2086
-        qsub $IRMA_QUEUE -t "1-$procs:1" -N "${gene}-phasing" -sync y -wd "$ppath" -j y -o "${script}.o" "${script}.sh" > /dev/null 2>&1 \
-            && rm "${script}.o" \
-            || {
-                time_stamp "qsub of '${gene}-phasing' failed. Switching to master node."
-                "$PARALLEL" --nn --workdir "$ppath" -j "$SINGLE_LOCAL_PROC" -q $BASH "${script}.sh" {} ::: $(seq "$procs") > /dev/null 2>&1
-            }
-    else
-        "$PARALLEL" --nn --workdir "$ppath" -j "$procs" -q $BASH "${script}.sh" {} ::: $(seq "$procs") > /dev/null 2>&1
-    fi
-    rm "${final}-pats.sto" "${final}-vars.sto" "${script}.sh"
-
-    local i=""
-    for i in EXPENRD JACCARD MUTUALD NJOINTP; do
-        cat "${final}"-*-${i}.sqm > "$final-${i}.sqm"
-        "$spath"/completeMatrix.pl "$final-${i}.sqm"
-        rmglob "${final}"-*-${i}.sqm
-    done
+    rmglob "${final}-variant-frequencies.tsv" "${final}-counted-patterns.tsv"
 }
 
 function REFINE_ASSEMBLY_CALL_VARIANTS() {
@@ -1433,9 +1391,6 @@ function ASSEMBLE_REPORT() {
             time_stamp "missing variant file for $gene"
             return 1
         }
-    # shellcheck disable=SC2086 ## Note: PHASE_DISTANCE is optional and experimental ##
-    "$IRMA_CORE" phase "${final}-variants.txt" "${final}-EXPENRD.sqm" ${PHASE_DISTANCE:+-t "$PHASE_DISTANCE"}
-
     local options="-C $MIN_C -N $RUN -F $MIN_AMBIG"
     local acpath="$ppath"/amended_consensus
     [ "$SEG_NUMBERS" != "" ] && options+=" -S $SEG_NUMBERS"

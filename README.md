@@ -82,7 +82,7 @@ cd irma
  ./INSTALL_LOCAL.sh
 ```
 
-_Deployments using `INSTALL_LOCAL.sh` are not meant for release packaging because they are non-portable._
+*Deployments using `INSTALL_LOCAL.sh` are not meant for release packaging because they are non-portable.*
 
 ### Via Container
 
@@ -96,7 +96,7 @@ docker run --rm -itv $(pwd):/data ghcr.io/cdcgov/irma:latest IRMA # more args
 docker run --rm -itv $(pwd):/data docker.io/cdcgov/irma:latest IRMA # more args
 ```
 
-_The image runs as a non-root user by default: on Linux/WSL add `-u "$(id -u):$(id -g)"` so it can write to the mounted directory._
+*The image runs as a non-root user by default: on Linux/WSL add `-u "$(id -u):$(id -g)"` so it can write to the mounted directory.*
 
 #### Verifying images on `ghcr.io`
 

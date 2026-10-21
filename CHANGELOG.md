@@ -1,5 +1,12 @@
 # IRMA Changelog
 
+## [1.4.1]: TBD
+
+### Changes
+
+- IRMA-core pinned to v0.12.1. IRMA now uses the `phase` process to calculate
+  and write variant phase distance matrices.
+
 ## [1.4.0]: 2026-09-30
 
 ### Features
@@ -386,6 +393,7 @@
 
 <!-- Versions -->
 
+[1.4.1]: https://github.com/CDCgov/irma/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/CDCgov/irma/compare/v1.3.5...v1.4.0
 [1.3.5]: https://github.com/CDCgov/irma/compare/v1.3.4...v1.3.5
 [1.3.4]: https://github.com/CDCgov/irma/compare/v1.3.3...v1.3.4

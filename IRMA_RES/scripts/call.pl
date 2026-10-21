@@ -622,22 +622,37 @@ foreach my $variantPosition ( keys(%variants) ) {
 }
 
 if ( $variantCount > 1 ) {
-    my $varFile = $prefix . '-vars.sto';
-    my $patFile = $prefix . '-pats.sto';
-    store( \%variants, $varFile );
+    my $frequencyFile = $prefix . '-variant-frequencies.tsv';
+    my $patternFile   = $prefix . '-counted-patterns.tsv';
+    open( my $FREQ, '>', $frequencyFile ) or die("ERROR: cannot open $frequencyFile for writing.\n");
+
+    print {$FREQ} "Position\tAllele\tFrequency\n";
+
+    my @variantPositions = sort { $a <=> $b } grep { scalar keys %{ $variants{$_} } } keys(%variants);
+    foreach my $position (@variantPositions) {
+        foreach my $allele ( sort keys %{ $variants{$position} } ) {
+            print {$FREQ} ( $position + 1 ), "\t", $allele, "\t", $variants{$position}{$allele}, "\n";
+        }
+    }
+    close $FREQ or croak("Cannot close file: $OS_ERROR\n");
 
     my %readPats = ();
-    my @vars     = sort { $a <=> $b } keys(%variants);
-    foreach my $sequence ( keys(%alignments) ) {
-        my $aln = q{};
-        foreach my $pos (@vars) {
-            $aln .= substr( $sequence, $pos, 1 );
+    foreach my $sequence ( keys %alignments ) {
+        my $pattern = q{};
+        foreach my $position (@variantPositions) {
+            $pattern .= substr( $sequence, $position, 1 );
         }
 
-        if ( $aln !~ /^[.N]+$/smx ) {
-            $readPats{$aln} += $alignments{$sequence};
+        if ( $pattern !~ /^[.N]+$/smx ) {
+            $readPats{$pattern} += $alignments{$sequence};
         }
     }
 
-    store( \%readPats, $patFile );
+    open( my $PATS, '>', $patternFile ) or die("ERROR: cannot open $patternFile for writing.\n");
+
+    print {$PATS} "Pattern\tCount\n";
+    foreach my $pattern ( keys(%readPats) ) {
+        print {$PATS} $pattern, "\t", $readPats{$pattern}, "\n";
+    }
+    close $PATS or croak("Cannot close file: $OS_ERROR\n");
 }
