@@ -2,6 +2,11 @@
 
 ## [1.4.1]: TBD
 
+### Added
+
+- Provided supplemental documentation for the updated phasing methods used to
+  assign phase groups.
+
 ### Changes
 
 - IRMA-core pinned to v0.12.1. IRMA now uses the `phase` process to calculate
