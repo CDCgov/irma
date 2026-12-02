@@ -5,6 +5,7 @@ IRMA_RES/ppath/*
 !.package-label.sh
 !.package-core.sh
 !.package-viz.sh
+!.package-download.sh
 
 IRMA_RES/scripts/irma-core_*
 IRMA_RES/scripts/irma-viz*

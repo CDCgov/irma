@@ -501,10 +501,10 @@ function doLABEL() {
 
     [[ "$n" -gt "$limit" && "$GRID_ON" -eq "1" ]] && Earg=2
     if [ "$n" -gt "0" ]; then
-        "$LABEL" -E $Earg -W "$workdir" "$queryDB" "$name" "$labelmodule" > /dev/null 2>&1
-        if [ -r "$workdir/${name}/${name}_final.tab" ]; then
-            mv "$workdir/${name}/${name}_final.tab" "$workdir/SORTED_${name}.tab"
-        fi
+        local result_dir
+        result_dir=$("$LABEL" -E $Earg -W "$workdir" "$queryDB" "$name" "$labelmodule") || return $?
+        [ -d "$result_dir" ] || return 1
+        mv "$result_dir/${name}_final.tab" "$workdir/SORTED_${name}.tab"
     fi
 }
 
@@ -557,27 +557,40 @@ fi
 INPUT="$workdir"/${prefix}-${name}_\$ID.fasta
 OUTPUT="$workdir"/${prefix}-${name}_\$ID.blat
 
-"$BLAT" "$refDB" "\$INPUT" "\$OUTPUT" $BLAT_OPTS
-"$spath"/parseBlat.pl "\$OUTPUT" "\$INPUT" $options -P "$prefix"
+"$BLAT" "$refDB" "\$INPUT" "\$OUTPUT" $BLAT_OPTS \
+  && "$spath"/parseBlat.pl "\$OUTPUT" "\$INPUT" $options -P "$prefix"
 EOL
     ###
 
     chmod 755 "${script}.sh"
     "$spath"/interleavedSamples.pl --silence -G "$procs" "$queryDB" "$workdir/$prefix-$name" \
-        || die "BLAT sample interleaving failed!"
+        || return 1
 
     if [ "$doGrid" -eq "1" ]; then
+        rmglob "${script}.grid."*
+
         # Note: intentionally making optional and splitting
         # shellcheck disable=SC2086
-        qsub $IRMA_QUEUE -t "1-$procs:1" -N "${prefix}-${name}-BLAT" -sync y -wd "$workdir" -j y -o "${script}.o" "${script}.sh" > /dev/null 2>&1 \
+        qsub $IRMA_QUEUE -t "1-$procs:1" -N "${prefix}-${name}-BLAT" -sync y -wd "$workdir" -j y \
+            -o "${script}.grid.\$TASK_ID" "${script}.sh" > "${script}.o" 2>&1 \
             || {
                 time_stamp "qsub of '${prefix}-${name}-BLAT' failed. Switching to master node."
-                "$PARALLEL" --nn --workdir "$workdir" -j "$SINGLE_LOCAL_PROC" -q $BASH "${script}.sh" {} ::: $(seq "$procs") > /dev/null 2>&1
+                catglob "${script}.grid."* >> "${script}.o"
+                cat "${script}.o" >> "$ppath/${prefix}-${name}-BLAT.grid.o"
+                echo "=== LOCAL OUTPUT ===" >> "${script}.o"
+                "$PARALLEL" --halt soon,fail=1 --nn --workdir "$workdir" -j "$SINGLE_LOCAL_PROC" -q $BASH "${script}.sh" {} ::: $(seq "$procs") >> "${script}.o" 2>&1 || {
+                    cat "${script}.o"
+                    return 1
+                }
             }
     else
-        "$PARALLEL" --nn --workdir "$workdir" -j "$procs" -q $BASH "${script}.sh" {} ::: $(seq "$procs") > /dev/null 2>&1
+        "$PARALLEL" --halt soon,fail=1 --nn --workdir "$workdir" -j "$procs" -q $BASH "${script}.sh" {} ::: $(seq "$procs") > "${script}.o" 2>&1 || {
+            cat "${script}.o"
+            return 1
+        }
     fi
-    rmglob "${script}.sh"
+    rmglob "${script}.sh" "${script}.o" "${script}.grid."*
+    return 0
 }
 
 function doMATCH() {
@@ -813,10 +826,12 @@ function doALIGN() {
             return 1
         fi
     done
-    wait_check "${pid[@]}" && time_stamp "$prefix rough aligned reads using $ALIGN_PROG" || {
+    wait_check "${pid[@]}" || {
+        [ "$ALIGN_PROG" = "BLAT" ] && die "$prefix BLAT rough alignment failed"
         time_stamp "failed $prefix rough alignment, ABORTING."
         return 1
     }
+    time_stamp "$prefix rough aligned reads using $ALIGN_PROG"
 
     # CREATE NEW REFERENCES
     pid=()
@@ -866,7 +881,7 @@ function doRound() {
     time_stamp "$prefix started ($n)"
 
     # MATCH stage
-    doMATCH "$DB" "$prefix" || return 1
+    doMATCH "$DB" "$prefix" || die "$prefix read matching failed"
     n=$(grep '>' "$matchp/${prefix}.match" -c)
     if [ "$n" -eq "0" ]; then
         time_stamp "$prefix aborted, no matches found"
@@ -1853,7 +1868,7 @@ elif [ "$ASSEM_REF" -eq "1" ]; then
         cat "$sortp"/R0/SORTED_*.tab > "$sortp"/R0/SORT_result.txt 2> /dev/null
     elif [ "$SORT_PROG" == "BLAT" ]; then
         if [ -r "$DEF_SET" ]; then
-            doBLAT "$DEF_SET" "$REF_SET" R0 "$MODULE" "$sortp"/R0 "$SINGLE_LOCAL_PROC" "$LIMIT_BLAT"
+            doBLAT "$DEF_SET" "$REF_SET" R0 "$MODULE" "$sortp"/R0 "$SINGLE_LOCAL_PROC" "$LIMIT_BLAT" || die "BLAT classification of custom references failed"
             cat "$sortp/R0/R0-${MODULE}"_????.class > "$sortp"/R0/SORT_result.txt
             rmglob "$sortp/R0/R0-${MODULE}"_????.class
             if [ ! -s "$sortp/R0/SORT_result.txt" ]; then

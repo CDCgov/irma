@@ -11,6 +11,11 @@
 
 - IRMA-core pinned to v0.12.1. IRMA now uses the `phase` process to calculate
   and write variant phase distance matrices.
+- LABEL pinned to v0.7.4
+
+### Fixes
+
+- Improves BLAT error handling for earlier aborting.
 
 ## [1.4.0]: 2026-09-30
 
