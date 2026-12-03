@@ -295,7 +295,7 @@ if ($fraction) {
     }
 
     for my $i ( 0 .. $numberGroups - 1 ) {
-        if ( defined $removeEmptyFiles && $count[$i] == 0 ) {
+        if ( $removeEmptyFiles && $count[$i] == 0 ) {
             unlink( $files[$i] );
         }
 

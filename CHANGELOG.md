@@ -16,6 +16,7 @@
 ### Fixes
 
 - Improves BLAT error handling for earlier aborting.
+- Prevent empty partition edge cases.
 
 ## [1.4.0]: 2026-09-30
 

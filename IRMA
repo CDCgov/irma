@@ -521,7 +521,7 @@ function doBLAT() {
     local script="$workdir"/${prefix}-${name}-BLAT
     local n=$(grep '>' "$queryDB" -c)
 
-    if [[ "$n" -gt "$limit" && "$GRID_ON" -eq "1" ]]; then
+    if [[ "$n" -gt "$limit" && "$n" -ge "$procs" && "$GRID_ON" -eq "1" ]]; then
         doGrid=1
     elif [ "$n" -ge "$SINGLE_LOCAL_PROC" ]; then
         procs=$SINGLE_LOCAL_PROC
@@ -746,7 +746,7 @@ function doSAM() {
     local script="$workdir"/$prefix-$name-SAM
     local n=$(grep '>' "$queryDB" -c)
 
-    if [[ "$n" -gt "$limit" && "$GRID_ON" -eq "1" ]]; then
+    if [[ "$n" -gt "$limit" && "$n" -ge "$procs" && "$GRID_ON" -eq "1" ]]; then
         doGrid=1
     elif [ "$n" -ge "$SINGLE_LOCAL_PROC" ]; then
         procs=$SINGLE_LOCAL_PROC
