@@ -14,6 +14,7 @@
 
 ### Changes
 
+- Figures now default to SVG instead of PDF. See [IRMA-viz] for more details.
 - IRMA-core pinned to v0.12.1. IRMA now uses the `phase` process to calculate
   and write variant phase distance matrices.
 - LABEL pinned to v0.7.4

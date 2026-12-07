@@ -1,5 +1,5 @@
 [output_options]
-output_format = "pdf" # either "pdf" or "svg"
+output_format = "svg" # either "pdf" or "svg"
 
 [plot_toggles]
 read_percentages = true
