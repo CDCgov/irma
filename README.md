@@ -41,7 +41,8 @@ Usage:
 (SINGLE-END):   IRMA <MODULE|MODULE-CONFIG> <fastq|fastq.gz> [path/to/]<sample_name> [options]
 
 Options:
-        --external-config|-c <VALID_CONFIG_PATH>
+        --external-config|-c <VALID_CONFIG_PATH>  Load config overrides; takes precedence over module and preset configs
+        --use-env-tmp                             Use $TMP as the working directory root; sets ALLOW_TMP=1 and overrides -c
 ```
 
 More usage information: <https://wonder.cdc.gov/amd/flu/irma/run.html>

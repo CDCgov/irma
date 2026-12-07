@@ -3,8 +3,8 @@ PROGRAM="Iterative Refinement Meta-Assembler (IRMA)"
 AUTHOR="Samuel S. Shepard"
 EMAIL="sshepard@cdc.gov"
 AFFIL="CDC/DDID/NCIRD/ID"
-DATE="30 SEP 2026"
-VERSION="1.4.1-dev"
+DATE="07 DEC 2026"
+VERSION="1.5.0"
 LICENSE="Licensed under Apache 2 with a Public Domain copyright. This program comes with ABSOLUTELY NO WARRANTY. See notices in <README.md>.
 Distributed, third-party components have non-commercial restrictions! See: <IRMA_RES/third_party/MANIFEST.md>"
 
@@ -14,18 +14,28 @@ function print_usage_and_quit() {
     echo -e "$LICENSE\n\nUsage:"
     echo -e "(PAIRED-END):\tIRMA <MODULE|MODULE-CONFIG> <R1.fastq.gz|R1.fastq> <R2.fastq.gz|R2.fastq> [path/to/]<sample_name> [options]"
     echo -e "(SINGLE-END):\tIRMA <MODULE|MODULE-CONFIG> <fastq|fastq.gz> [path/to/]<sample_name> [options]\n"
-    echo -e "Options:\n\t--external-config|-c <VALID_CONFIG_PATH>\n"
+    echo "Options:"
+    printf "\t%-42s%s\n" \
+        '--external-config|-c <VALID_CONFIG_PATH>' 'Load config overrides; takes precedence over module and preset configs' \
+        '--use-env-tmp' 'Use $TMP as the working directory root; sets ALLOW_TMP=1 and overrides -c'
+    echo
     exit 1
 }
 
 args=()
 EXTERNAL_CONFIG=""
+USE_ENV_TMP=0
+ENV_TMP="${TMP:-}"
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         --external-config | -c)
             shift
             EXTERNAL_CONFIG=$1
             [ -n "$EXTERNAL_CONFIG" ] || print_usage_and_quit
+            shift
+            ;;
+        --use-env-tmp)
+            USE_ENV_TMP=1
             shift
             ;;
         --* | -*)
@@ -37,6 +47,7 @@ while [[ "$#" -gt 0 ]]; do
             ;;
     esac
 done
+readonly USE_ENV_TMP ENV_TMP
 nargs=${#args[@]}
 
 if [[ $nargs == 4 ]]; then
@@ -271,6 +282,19 @@ if [ -n "$EXTERNAL_CONFIG" ]; then
     }
 fi
 
+if [ "$USE_ENV_TMP" -eq 1 ]; then
+    if [ -z "$ENV_TMP" ]; then
+        TMP="${TMP:-/tmp}"
+        echo "IRMA WARNING: --use-env-tmp was given but the TMP environment variable is unset or empty. Falling back to TMP='$TMP'."
+    elif [[ ! "$ENV_TMP" =~ ^[\ A-Za-z0-9/_.-]+$ ]]; then
+        echo "IRMA ERROR: --use-env-tmp expects TMP to be a path but found TMP='$ENV_TMP'"
+        exit 1
+    else
+        TMP="$ENV_TMP"
+    fi
+    ALLOW_TMP=1
+fi
+
 source "$spath/deprecated_or_removed.sh"
 
 if [ "$MAX_ROUNDS" -gt "99" ]; then
@@ -368,6 +392,10 @@ if [ "$GRID_ON" -eq "1" ]; then
         echo "IRMA WARNING: configured with GRID_ON=1 but no 'qsub' command found. Switching to GRID_ON=0 for local computation."
         GRID_ON=0
     fi
+fi
+
+if [[ "$USE_ENV_TMP" -eq 1 && "$GRID_ON" -eq 1 ]]; then
+    echo 'IRMA WARNING: --use-env-tmp is ignored because GRID_ON=1 requires a shared working directory ($GRID_PATH or IRMA_RES/ppath).'
 fi
 
 # build arrays

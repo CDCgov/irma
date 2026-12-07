@@ -140,7 +140,12 @@ while ( my $line = <$CONFIG> ) {
         } else {
             my $re = $valid_config{$key};
             if ( $value eq q{} || $value =~ /^(?:(?:$re)|"(?:$re)"|'(?:$re)'|""|'')$/smx ) {
-                push( @sanitized_configs, "$key=$value" );
+                $value =~ tr/"'//d;
+                if ( $key eq 'REF_SET' && $value eq '$DEF_SET' ) {
+                    push( @sanitized_configs, "$key=\"$value\"" );
+                } else {
+                    push( @sanitized_configs, "$key='$value'" );
+                }
             } else {
                 die "Error: configuration '$key' expects pattern /$re/ but found: $value\n";
             }

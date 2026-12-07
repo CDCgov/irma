@@ -1,11 +1,16 @@
 # IRMA Changelog
 
-## [1.4.1]: TBD
+## [1.5.0]: 2026-12-07
 
 ### Added
 
 - Provided supplemental documentation for the updated phasing methods used to
   assign phase groups.
+- Added the `--use-env-tmp` flag to use the `TMP` environment variable for the
+  working directory. It sets `ALLOW_TMP=1` and takes precedence over all
+  configuration files, including `-c`. Without the flag, `TMP` from the environment
+  is ignored as in previous versions. If `TMP` is unset or empty, the flag
+  falls back to the configured `TMP`.
 
 ### Changes
 
@@ -17,6 +22,9 @@
 
 - Improves BLAT error handling for earlier aborting.
 - Prevent empty partition edge cases.
+- External configuration values (`-c`) are now always quoted before being
+  applied, so unquoted values with spaces (e.g., `ALIGN_PROG=SAM BLAT`) are set
+  correctly instead of being executed as commands.
 
 ## [1.4.0]: 2026-09-30
 
@@ -404,7 +412,7 @@
 
 <!-- Versions -->
 
-[1.4.1]: https://github.com/CDCgov/irma/compare/v1.4.0...v1.4.1
+[1.5.0]: https://github.com/CDCgov/irma/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/CDCgov/irma/compare/v1.3.5...v1.4.0
 [1.3.5]: https://github.com/CDCgov/irma/compare/v1.3.4...v1.3.5
 [1.3.4]: https://github.com/CDCgov/irma/compare/v1.3.3...v1.3.4
