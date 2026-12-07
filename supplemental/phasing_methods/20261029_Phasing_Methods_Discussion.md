@@ -116,13 +116,13 @@ by the arithmetic mean of the marginal probabilities. When using sets, this is
 named the [Dice
 coefficient](https://en.wikipedia.org/wiki/Dice-S%C3%B8rensen_coefficient).
 
-EXPENRD is the "experimental association (originally _enrichment_) distance", which was introduced for
-IRMA specifically. Recognizing that $P(A)\times P(B) = \min(P(A),
-P(B))\times\max(P(A),P(B))$, we can simplify the similarity to $\frac{P(A\cap
-B)}{\max(P(A),P(B))}$, which is the joint probability normalized by the maximum
-of the marginal probabilities. [The Encyclopedia of Distances by Deza and
-Deza](https://doi.org/10.1007/978-3-662-52844-0) calls this the "Braun-Blanquet
-similarity".
+EXPENRD is the "experimental association (originally *enrichment*) distance",
+which was introduced for IRMA specifically. Recognizing that $P(A)\times P(B) =
+\min(P(A), P(B))\times\max(P(A),P(B))$, we can simplify the similarity to
+$\frac{P(A\cap B)}{\max(P(A),P(B))}$, which is the joint probability normalized
+by the maximum of the marginal probabilities. [The Encyclopedia of Distances by
+Deza and Deza](https://doi.org/10.1007/978-3-662-52844-0) calls this the
+"Braun-Blanquet similarity".
 
 So, all of MUTUALD, JACCARD, and EXPENRD rely directly on the joint probability
 normalized by a mean of the marginal probabilities (the power or Hölder mean
