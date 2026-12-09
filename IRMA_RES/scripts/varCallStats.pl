@@ -86,11 +86,8 @@ while ( $line = <SAM> ) {
         $rpos   = $pos - 1;
         $qpos   = 0;
 
-        if ( $rpos > 0 ) {
-            $aln = '.' x $rpos;
-        } else {
-            $aln = '';
-        }
+        my $start = $rpos;
+        $aln = '';
 
         while ( $cigar =~ /(\d+)([MIDNSHP])/g ) {
             $inc = $1;
@@ -130,8 +127,8 @@ while ( $line = <SAM> ) {
                 die("Extended CIGAR ($op) not yet supported.\n");
             }
         }
-        $aln .= '.' x ( ($REF_LEN) - $rpos );
-        $table[5]{$aln}++;
+
+        $table[5]{$start}{$aln}++;
     }
 }
 close(SAM);

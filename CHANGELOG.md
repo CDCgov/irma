@@ -1,5 +1,12 @@
 # IRMA Changelog
 
+## [1.5.1]: 2026-12-09
+
+### Fixes
+
+- Fixes a pathological memory issue for non-segmented genomes (e.g., CoV) that could
+  quadruple RAM usage.
+
 ## [1.5.0]: 2026-12-07
 
 ### Added
@@ -413,6 +420,7 @@
 
 <!-- Versions -->
 
+[1.5.1]: https://github.com/CDCgov/irma/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/CDCgov/irma/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/CDCgov/irma/compare/v1.3.5...v1.4.0
 [1.3.5]: https://github.com/CDCgov/irma/compare/v1.3.4...v1.3.5

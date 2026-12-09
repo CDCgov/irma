@@ -100,11 +100,10 @@ sub avg($$) {
     return ( ( $_[0] + $_[1] ) / 2 );
 }
 
-sub toIndicesZero($) {
-    my ($aln)  = @_;
+sub toIndicesZero($$) {
+    my ( $index, $aln ) = @_;
     my $coords = q{};
     my $first  = q{};
-    my $index  = 0;
     my $length = 0;
 
     while ( $aln =~ m/(\.+|[^.]+)/gsmx ) {
@@ -221,18 +220,19 @@ my %icTable    = ();
 my %iqTable    = ();
 my @cTable     = ();
 my @qTable     = ();
-my %alignments = ();
-my @data       = ();
+my %alignments = ();    # Counts by start and alignment
 my %varLine    = ();
 my %variants   = ();
 my %dcTable    = ();
 
 foreach my $i ( 2 .. $#ARGV ) {
-    @data = @{ retrieve( $ARGV[$i] ) };
+    my @data = @{ retrieve( $ARGV[$i] ) };
 
-    # combine alignments
-    foreach my $aln ( keys( %{ $data[5] } ) ) {
-        $alignments{$aln} += $data[5]{$aln};
+    my $alignment_count_by_start = $data[5] // {};
+    while ( my ( $start, $count_by_alignment ) = each %{$alignment_count_by_start} ) {
+        while ( my ( $aln, $count ) = each %{$count_by_alignment} ) {
+            $alignments{$start}{$aln} += $count;
+        }
     }
 
     # combine allele and quality counts
@@ -484,8 +484,10 @@ close $VARS or croak("Cannot close file: $OS_ERROR\n");
 
 my %coordSupport = ();
 my %coordList    = ();
-foreach my $aln ( keys(%alignments) ) {
-    $coordList{ toIndicesZero($aln) } += $alignments{$aln};
+while ( my ( $start, $count_by_alignment ) = each %alignments ) {
+    while ( my ( $aln, $count ) = each %{$count_by_alignment} ) {
+        $coordList{ toIndicesZero( $start, $aln ) } += $count;
+    }
 }
 
 foreach my $listOfCoords ( keys(%coordList) ) {
@@ -637,14 +639,17 @@ if ( $variantCount > 1 ) {
     close $FREQ or croak("Cannot close file: $OS_ERROR\n");
 
     my %readPats = ();
-    foreach my $sequence ( keys %alignments ) {
-        my $pattern = q{};
-        foreach my $position (@variantPositions) {
-            $pattern .= substr( $sequence, $position, 1 );
-        }
+    while ( my ( $start, $count_by_alignment ) = each %alignments ) {
+        while ( my ( $sequence, $count ) = each %{$count_by_alignment} ) {
+            my $pattern = q{};
+            foreach my $position (@variantPositions) {
+                my $offset = $position - $start;
+                $pattern .= $offset >= 0 && $offset < length($sequence) ? substr( $sequence, $offset, 1 ) : '.';
+            }
 
-        if ( $pattern !~ /^[.N]+$/smx ) {
-            $readPats{$pattern} += $alignments{$sequence};
+            if ( $pattern !~ /^[.N]+$/smx ) {
+                $readPats{$pattern} += $count;
+            }
         }
     }
 
