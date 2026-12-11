@@ -366,7 +366,10 @@ if ($covgRewrite) {
                 $state = 'M';
             }
 
-            if ( $fields[$iDepth] < $minConsensusSupport || $fields[$iQuality] < $minConsensusQuality ) {
+            # Preserve legacy: gap consensus is always masked (quality is NA); fill vs. collapse is undecided (#17).
+            if (    $fields[$iCon] eq q{-}
+                 || $fields[$iDepth] < $minConsensusSupport
+                 || $fields[$iQuality] < $minConsensusQuality ) {
                 if ( 0 <= $p && $p <= $#seq ) {
                     if ( $state eq 'M' ) {
                         $seq[$p]       = 'N';
@@ -416,7 +419,11 @@ if ($covgRewrite) {
             }
 
             my $p = $fields[$iPos] - 1;
-            if ( $fields[$iDepth] < $minConsensusSupport || $fields[$iQuality] < $minConsensusQuality ) {
+
+            # Preserve legacy: gap consensus is always masked (quality is NA); fill vs. collapse is undecided (#17).
+            if (    $fields[$iCon] eq q{-}
+                 || $fields[$iDepth] < $minConsensusSupport
+                 || $fields[$iQuality] < $minConsensusQuality ) {
                 if ( 0 <= $p && $p <= $#seq ) {
                     $seq[$p]       = 'N';
                     $fields[$iCon] = 'N';

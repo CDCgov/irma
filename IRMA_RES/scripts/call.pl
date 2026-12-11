@@ -348,8 +348,8 @@ foreach my $p ( 0 .. ( $REF_LEN - 1 ) ) {
         $conFreq = $conCount / $canonical_total;
     }
 
-    my $conQuality = 0;
-    if ( $conCount > 0 ) {
+    my $conQuality = $nullValue;
+    if ( $conCount > 0 && $consensus ne '-' ) {
         $conQuality = ( $qTable[$p]{$consensus} - $conCount * 33 ) / $conCount;
     }
 
