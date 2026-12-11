@@ -1,5 +1,12 @@
 # IRMA Changelog
 
+## [1.5.2]: TBD
+
+### Fixes
+
+- Consensus rewriting now honors the configured `MIN_TCC` instead of using the
+  default depth threshold (usually 100).
+
 ## [1.5.1]: 2026-12-09
 
 ### Fixes
@@ -420,6 +427,7 @@
 
 <!-- Versions -->
 
+[1.5.2]: https://github.com/CDCgov/irma/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/CDCgov/irma/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/CDCgov/irma/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/CDCgov/irma/compare/v1.3.5...v1.4.0

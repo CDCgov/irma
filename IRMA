@@ -1434,7 +1434,7 @@ function ASSEMBLE_REPORT() {
             time_stamp "missing variant file for $gene"
             return 1
         }
-    local options="-C $MIN_C -N $RUN -F $MIN_AMBIG"
+    local options="-C $MIN_C -N $RUN -F $MIN_AMBIG -T $MIN_TCC"
     local acpath="$ppath"/amended_consensus
     [ "$SEG_NUMBERS" != "" ] && options+=" -S $SEG_NUMBERS"
     [[ "$SORT_GROUPS" == "" && "${NONSEGMENTED:-1}" -eq "0" ]] && options+=" -H"
