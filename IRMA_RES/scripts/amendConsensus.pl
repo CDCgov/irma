@@ -345,7 +345,7 @@ if ($covgRewrite) {
         print OUT $header, "\tHMM_Position\tAlignment_State\n";
         my @fields      = split( "\t", $coverages[0] );
         my $del_suffix  = "NA\t0\t-\t0\t0\t0\t0\t";
-        my $miss_suffix = "NA\t0\t.\t0\t0\t0\t0\n";
+        my $miss_suffix = "NA\t0\t.\t0\t0\t0\t0\t";
         my $gene        = $fields[0] . "\t";
 
         my %cTable = ();
