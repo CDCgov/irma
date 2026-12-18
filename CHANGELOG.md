@@ -6,6 +6,11 @@
 
 - Consensus rewriting now honors the configured `MIN_TCC` instead of using the
   default depth threshold (usually 100).
+- VCF output now includes called insertions and deletions at positions without a
+  minority base. Records with multiple alternate alleles retain all indel depths
+  and report error bounds in allele order. VCF export now applies `MIN_F` and
+  `AUTO_F` consistently with the variants table. Consensus alleles no longer
+  affect the automatic cutoff.
 
 ## [1.5.1]: 2026-12-09
 

@@ -1,36 +1,57 @@
 #!/usr/bin/env perl
 # vcfGenerator.pl
 #
-# Samuel S. Shepard - 2014
+# Samuel S. Shepard - 2026
 #
 # Description: generates a custom VCF files that understands IRMA's variant calling output
 
 use Getopt::Long;
-print '##fileformat=VCFv4.2', "\n";
-( $sec, $min, $hour, $mday, $mon, $year, $wday, $yday, $isdst ) = localtime(time);
-print sprintf( '##fileDate=%4d%02d%02d', $year + 1900, $mon + 1, $mday ), "\n";
-print '##source=', $0, ' ', join( ' ', @ARGV ), "\n";
+
+sub usage {
+    my $message = "Usage:\n\tperl $0 [options] <reference.fasta> <all-alleles> <insertions> <deletions>\n";
+    $message .= "\t\t-F|--min-freq <FLT>\t\t\tMinimum frequency for a variant to be processed. Default = 0.005\n";
+    $message .= "\t\t-I|--min-insertion-freq <FLT>\t\tMinimum insertion frequency. Defaults to -F.\n";
+    $message .= "\t\t-D|--min-deletion-freq <FLT>\t\tMinimum deletion frequency. Defaults to -F.\n";
+    $message .= "\t\t-C|--min-count <INT>\t\t\tMinimum count of variant. Default = 2.\n";
+    $message .= "\t\t-Q|--min-quality <INT>\t\t\tMinimum average variant quality, preprocesses data. Default = 20.\n";
+    $message .= "\t\t-T|--min-total-col-coverage <INT>\tMinimum non-ambiguous column coverage. Default = 100\n";
+    $message .= "\t\t-N|--name <STR>\t\t\t\tVCF ID for each record. Default = .\n";
+    $message .= "\t\t-M|--conf-not-mac-err <FLT>\t\tConfidence not machine error allowable minimum. Default = 0.5\n";
+    $message .= "\t\t-S|--sig-level <FLT>\t\t\tSignificance test (90, 95, 99, 99.9) variant is not machine error.\n";
+    $message .= "\t\t-A|--auto-min-freq\t\t\tAutomatically find minimum frequency heuristic.\n";
+    $message .= "\t\t-V|--rewrite-var-table <FILE>\t\tWrite the filtered SNV table to this file.\n";
+    die( $message . "\n" );
+}
+
+my $source = join( ' ', $0, @ARGV );
+my $name   = '.';
 GetOptions(
-            'no-gap-allele|G'            => \$noGap,
             'min-freq|F=f'               => \$minFreq,
             'min-insertion-freq|I=f'     => \$minFreqIns,
             'min-deletion-freq|D=f'      => \$minFreqDel,
             'min-count|C=i'              => \$minCount,
             'min-quality|Q=i'            => \$minQuality,
             'min-total-col-coverage|T=i' => \$minTotal,
-            'name|N'                     => \$name,
+            'name|N=s'                   => \$name,
             'conf-not-mac-err|M=f'       => \$minConf,
             'sig-level|S=f'              => \$sigLevel,
-            'paired-error|E=s'           => \$pairedStats,
             'auto-min-freq|A'            => \$autoFreq,
             'rewrite-var-table|V=s'      => \$rewriteVariants
-);
+) or usage();
 
-print "##reference=$ARGV[0]\n";
-
-if ( !defined($name) ) {
-    $name = '.';
+if ( scalar @ARGV != 4 ) {
+    usage();
 }
+
+if ( $name eq '' || $name =~ /\s/ ) {
+    die "--name requires a nonempty VCF ID without whitespace.\n";
+}
+
+print '##fileformat=VCFv4.2', "\n";
+my ( $mday, $mon, $year ) = ( localtime(time) )[3 .. 5];
+print sprintf( '##fileDate=%4d%02d%02d', $year + 1900, $mon + 1, $mday ), "\n";
+print '##source=', $source, "\n";
+print "##reference=$ARGV[0]\n";
 
 if ( !defined($minCount) ) {
     $minCount = 2;
@@ -70,21 +91,6 @@ if ( !defined($minQuality) ) {
 
 if ( !defined($minTotal) || $minTotal < 0 ) {
     $minTotal = 100;
-}
-
-if ( scalar(@ARGV) < 2 || scalar(@ARGV) > 4 ) {
-    $message = "Usage:\n\tperl $0 <reference.fasta> <all-alleles> <insertions> <deletions>\n";
-    $message .= "\t\t-G|--no-gap-allele\t\t\tDo not count gaps alleles as variants.\n";
-    $message .= "\t\t-F|--min-freq <FLT>\t\t\tMinimum frequency for a variant to be processed. Default = 0.01.\n";
-    $message .= "\t\t-C|--min-count <INT>\t\t\tMinimum count of variant. Default = 2.\n";
-    $message .= "\t\t-Q|--min-quality <INT>\t\t\tMinimum average variant quality, preprocesses data. Default = 20.\n";
-    $message .= "\t\t-T|--min-total-col-coverage <INT>\tMinimum non-ambiguous column coverage. Default = 2.\n";
-    $message .= "\t\t-P|--print-all-vars\t\t\tPrint all variants.\n";
-    $message .= "\t\t-M|--conf-not-mac-err <FLT>\t\tConfidence not machine error allowable minimum. Default = 0.5\n";
-    $message .= "\t\t-S|--sig-level <FLT>\t\t\tSignificance test (90, 95, 99, 99.9) variant is not machine error.\n";
-    $message .= "\t\t-E|--paired-error <FILE>\t\tFile with paired error estimates.\n";
-    $message .= "\t\t-A|--auto-min-freq\t\t\tAutomatically find minimum frequency heuristic.\n";
-    die( $message . "\n" );
 }
 
 if ( defined($sigLevel) ) {
@@ -165,13 +171,12 @@ $/ = ">";
 open( REF, '<', $ARGV[0] ) or die("Cannot open $ARGV[0] for reading.\n");
 while ( $record = <REF> ) {
     chomp($record);
-    @lines    = split( /\r\n|\n|\r/, $record );
-    $REF_NAME = shift(@lines);
-    $REF_SEQ  = join( '', @lines );
+    @lines = split( /\r\n|\n|\r/, $record );
+    shift(@lines);
+    $REF_SEQ = join( '', @lines );
     if ( length($REF_SEQ) < 1 ) {
         next;
     }
-    $REF_LEN = length($REF_SEQ);
     last;
 }
 close(REF);
@@ -201,35 +206,22 @@ while ( $line = <IN> ) {
        $PairedUB,       $QualityUB, $Allele_Type
     ) = @fields;
 
-    if ( defined($autoFreq) ) {
-        if ( $ConfidenceNotMacErr == 0 && $Allele ne '-' ) {
-            if ( $Frequency > $heurFreq ) {
-                $heurFreq = $Frequency;
-            }
-        }
-    }
-
     if ( $Allele_Type eq 'Consensus' || $Allele_Type eq 'Majority' || $Allele_Type eq 'Plurality' ) {
         $majorityTable{$Position} = [@fields];
-    } else {
-        if ( $Allele ne '-' ) {
-            $minorityTable{$Position}{$Allele} = [@fields];
+    } elsif ( $Allele ne '-' ) {
+        $minorityTable{$Position}{$Allele} = [@fields];
+        if ( $autoFreq && $ConfidenceNotMacErr == 0 && $Frequency > $heurFreq ) {
+            $heurFreq = $Frequency;
         }
     }
 }
 close(IN);
 
-if ( defined($autoFreq) ) {
-    if ( $heurFreq > $minFreq ) {
-        $minFreq = $heurFreq;
-        print sprintf( '##FILTER=<ID=fsnv%0f,Description="(AUTO) Minority Allele Frequency Lower Bound %0f">',
-                       $minFreq, $minFreq ),
-          "\n";
-    } else {
-        print sprintf( '##FILTER=<ID=fsnv%0f,Description="Minimum Minority Allele Frequency %0f">', $minFreq, $minFreq ),
-          "\n";
-    }
-} elsif ( $minFreq > 0 ) {
+if ( $autoFreq && $heurFreq > $minFreq ) {
+    print sprintf( '##FILTER=<ID=fsnv%0f,Description="(AUTO) Minority Allele Frequency Lower Bound %0f">',
+                   $heurFreq, $heurFreq ),
+      "\n";
+} elsif ( $autoFreq || $minFreq > 0 ) {
     print sprintf( '##FILTER=<ID=fsnv%0f,Description="Minimum Minority Allele Frequency %0f">', $minFreq, $minFreq ), "\n";
 }
 
@@ -261,9 +253,11 @@ while ( $line = <IN> ) {
 }
 close(IN);
 
-%deleted = ();
+# An indel can be anchored at a position with no minority base.
+my %positions = map { $_ => 1 } ( keys(%minorityTable), keys(%insertionTable), keys(%deletionTable) );
 print "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO", "\n";
-foreach $p ( sort { $a <=> $b } keys(%minorityTable) ) {
+foreach $p ( sort { $a <=> $b } keys(%positions) ) {
+    next unless exists $majorityTable{$p};
     %calledSNV = %calledINS = %calledDEL = ();
     $REF       = $majorityTable{$p}[2];
     $AQ        = $QUAL = $QUB = $PUB = $AF = $ALT = '';
@@ -289,13 +283,14 @@ foreach $p ( sort { $a <=> $b } keys(%minorityTable) ) {
         $AF  = sprintf( 'AF=%.10f', $deletionTable{$p}{ $dels[0] }[7] );
         if ($takeSig) {
             $PUB = sprintf( 'PUB=%.10f', $deletionTable{$p}{ $dels[0] }[8] );
+            $QUB = 'QUB=.';
         }
         $start = 1;
         $AQ    = 'AQ=.';
         $DPd   = ';DPD=' . $deletionTable{$p}{ $dels[0] }[6];
 
         for ( $i = 1; $i < $delCalls; $i++ ) {
-            $DPd = ',' . $deletionTable{$p}{ $dels[$i] }[6];
+            $DPd .= ',' . $deletionTable{$p}{ $dels[$i] }[6];
         }
 
         for ( $i = $start; $i < $delCalls; $i++ ) {
@@ -303,7 +298,8 @@ foreach $p ( sort { $a <=> $b } keys(%minorityTable) ) {
             $ALT .= ',' . $REF . substr( $REF_SEQ, $p + $dels[$i], $maxDel - $dels[$i] );
             $AF  .= sprintf( ',%.10f', $deletionTable{$p}{ $dels[$i] }[7] );
             if ($takeSig) {
-                $PUB .= sprintf( ',%.10f', $deletionTable{$p}{ $dels[$i] }[10] );
+                $PUB .= sprintf( ',%.10f', $deletionTable{$p}{ $dels[$i] }[8] );
+                $QUB .= ',.';
             }
         }
         $REF_EXT = substr( $REF_SEQ, $p, $maxDel );
@@ -318,21 +314,16 @@ foreach $p ( sort { $a <=> $b } keys(%minorityTable) ) {
         if ( $minTotal > $Total )             { next; }
         if ( $minCount > $Count )             { next; }
         if ( $minQuality > $Average_Quality ) { next; }
-        if ( defined($autoFreq) ) {
-            if ( $minFreq > $Frequency ) { next; }
-        } else {
-            if ( $minFreq >= $Frequency ) { next; }
-        }
+
+        # call.pl includes the fixed minimum and excludes ties at the automatic cutoff.
+        if ( $Frequency < $minFreq )                { next; }
+        if ( $autoFreq && $Frequency <= $heurFreq ) { next; }
 
         if ( $minConf > $ConfidenceNotMacErr )                                     { next; }
         if ( $takeSig && ( $Frequency <= $PairedUB || $Frequency <= $QualityUB ) ) { next; }
         $calledSNV{$b} = 1;
         if ( defined($rewriteVariants) ) {
-            (
-               $cReference_Name, $cPosition,  $cAllele,          $cCount,
-               $cTotal,          $cFrequency, $cAverage_Quality, $cConfidenceNotMacErr,
-               $cPairedUB,       $cQualityUB, $cAllele_Type
-            ) = @{ $majorityTable{$p} };
+            my ( $cAllele, $cCount, $cFrequency, $cAverage_Quality ) = @{ $majorityTable{$p} }[2, 3, 5, 6];
             print VARS $Reference_Name,      "\t", $p,         "\t", $Total,            "\t";
             print VARS $cAllele,             "\t", $Allele,    "\t", $cCount,           "\t", "$Count",         "\t";
             print VARS $cFrequency,          "\t", $Frequency, "\t", $cAverage_Quality, "\t", $Average_Quality, "\t";
@@ -351,17 +342,16 @@ foreach $p ( sort { $a <=> $b } keys(%minorityTable) ) {
             $AQ  = sprintf( 'AQ=%.2f', $minorityTable{$p}{ $bases[0] }[6] );
             if ($takeSig) {
                 $PUB = sprintf( 'PUB=%.10f', $minorityTable{$p}{ $bases[0] }[8] );
+                $QUB = sprintf( 'QUB=%.10f', $minorityTable{$p}{ $bases[0] }[9] );
             }
         } else {
             $AF  .= sprintf( ',%.10f', $minorityTable{$p}{ $bases[0] }[5] );
             $ALT .= ',' . $bases[0] . $REF_EXT;
             $AQ  .= sprintf( ',%.2f', $minorityTable{$p}{ $bases[0] }[6] );
             if ($takeSig) {
-                $PUB = sprintf( ',%.10f', $minorityTable{$p}{ $bases[0] }[8] );
+                $PUB .= sprintf( ',%.10f', $minorityTable{$p}{ $bases[0] }[8] );
+                $QUB .= sprintf( ',%.10f', $minorityTable{$p}{ $bases[0] }[9] );
             }
-        }
-        if ($takeSig) {
-            $QUB = sprintf( 'QUB=%.10f', $minorityTable{$p}{ $bases[0] }[9] );
         }
 
         for ( $i = 1; $i < $snvCalls; $i++ ) {
@@ -410,7 +400,7 @@ foreach $p ( sort { $a <=> $b } keys(%minorityTable) ) {
 
         $DPi = ';DPI=' . $insertionTable{$p}{ $inserts[0] }[6];
         for ( $i = 1; $i < $insCalls; $i++ ) {
-            $DPi = ',' . $insertionTable{$p}{ $inserts[$i] }[6];
+            $DPi .= ',' . $insertionTable{$p}{ $inserts[$i] }[6];
         }
 
         for ( $i = $start; $i < $insCalls; $i++ ) {
